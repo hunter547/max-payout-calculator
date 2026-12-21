@@ -324,16 +324,22 @@ restrictions MyFundedFutures and Topstep publish.
   date. The issue is commented on only when there is something new, and
   closed once there is nothing left to raise.
 - **Tradeify and Apex turn the workflow away.** Both sit behind Cloudflare,
-  which refuses plain requests and headless browsers, and the check does not
-  disguise itself to get past it. A page that will not load is raised only
-  once the firm's date is two weeks old; until then, check those two from
-  your own machine:
+  which refuses plain requests, headless browsers, and by now a visible
+  browser the check drives too — the first page loads and every one after it
+  is a 403 — and the check does not disguise itself to get past it. A page
+  that will not load is raised only once the firm's date is two weeks old;
+  until then, read those two yourself: open each of their pages in your own
+  browser, save it (Ctrl+S) into one folder, and hand the check the folder:
 
   ```bash
-  npm run check-fees -- --browser   # opens the pages in a visible Edge or Chrome
+  npm run check-fees -- --saved ~/Downloads/fee-pages
   ```
 
-  and commit the dates it moves.
+  It matches each file to its page by the address the browser recorded in it,
+  fetches the other firms as usual, and refuses a copy more than a day old,
+  since the date it moves says the page was read today. Commit the dates it
+  moves. (`--browser`, which opens the pages in a visible Edge or Chrome, is
+  still there for a site whose challenge can be cleared by hand.)
 - **Past two weeks, the calculator says so.** A firm whose date is more than
   `STALE_AFTER_DAYS` (14) old gets a warning in place of "checked", pointing at
   the pages to check by hand.

@@ -5,14 +5,18 @@
  * issue.
  *
  *   npm run check-fees                      plain HTTP, as the workflow runs it
+ *   npm run check-fees -- --saved <dir>     pages saved from your own browser
  *   npm run check-fees -- --browser         in a visible Edge (or Chrome)
  *   npm run check-fees -- --report <file>   write the issue body, if any
  *   npm run check-fees -- --message <file>  write a commit message, if any
  *
  * Tradeify and Apex sit behind Cloudflare, which turns away plain requests
- * and headless browsers alike; --browser is a person's own browser on their
- * own machine, where any challenge is theirs to clear. The check does not
- * dress itself up as anything else to get past one.
+ * and headless browsers alike, and since late 2026 a visible browser this
+ * check drives as well: the first page loads and the rest come back 403. The
+ * check does not dress itself up as anything else to get past that. --saved
+ * reads copies a person saved from their own browser instead (see saved.ts),
+ * and fetches whatever is not among them as usual; --browser is left for a
+ * site whose challenge can still be cleared by hand.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { firm as firmOf } from '@/lib/accounts'
@@ -27,6 +31,7 @@ import {
   type Outcome,
 } from './compare'
 import { readPage } from './readers'
+import { pageKey, savedHtml, savedPages } from './saved'
 
 const DATES = new URL('../../src/lib/fees-checked.json', import.meta.url)
 const USER_AGENT =
@@ -91,7 +96,23 @@ async function fetchFirm(firm: FirmContracts, load: Load): Promise<Fetched[]> {
 
 const today = todayISO()
 const browser = args.includes('--browser') ? await browserLoad() : undefined
-const load = browser?.load ?? plainLoad
+const saved = option('--saved') ? savedPages(option('--saved')!) : undefined
+const live = browser?.load ?? plainLoad
+const load: Load = async (url) => {
+  const page = saved?.get(pageKey(url) ?? url)
+  if (!page) return live(url)
+  return savedHtml(page, new Date())
+}
+if (saved) {
+  // A folder that matched nothing is a mistake worth seeing before the 403s.
+  const wanted = new Set(
+    FIRM_CONTRACTS.flatMap((f) => f.sources.map((s) => pageKey(s.url))),
+  )
+  const found = [...saved].filter(([key]) => wanted.has(key))
+  console.log(`Saved pages found: ${found.length} of ${saved.size} read.`)
+  for (const [, page] of found) console.log(`  ${page.file}`)
+  console.log()
+}
 const outcomes = new Map<FirmContracts, Outcome>()
 try {
   for (const firm of FIRM_CONTRACTS) {

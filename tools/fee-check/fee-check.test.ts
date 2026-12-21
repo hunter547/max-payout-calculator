@@ -14,7 +14,11 @@ import {
   type Fetched,
   type Outcome,
 } from './compare'
+import { mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { feeTable, readPage, READERS, type Page } from './readers'
+import { pageKey, savedFrom, savedHtml, savedPages } from './saved'
 
 const firm = (id: string) => firmContracts(id)!
 const table = (rows: string[][]) =>
@@ -296,5 +300,57 @@ describe('what comes of it', () => {
       '### Apex Trader Funding: its pages could not be loaded',
     )
     expect(report(new Map([[firm('mffu'), { kind: 'confirmed' }]]), '2026-10-30')).toBe('')
+  })
+})
+
+describe('pages saved from a browser', () => {
+  const rithmic =
+    'https://apextraderfunding.com/help-center/rithmic/rithmic-commissions-instruments/'
+  const now = new Date('2026-12-21T18:00:00Z')
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000)
+  const folder = (files: Record<string, { html: string; savedAt: Date }>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'fee-pages-'))
+    for (const [name, { html, savedAt }] of Object.entries(files)) {
+      writeFileSync(join(dir, name), html)
+      utimesSync(join(dir, name), savedAt, savedAt)
+    }
+    return dir
+  }
+
+  it('knows a page by the address the browser wrote into it', () => {
+    // Chrome and Edge, as they write it; the count is the address's length.
+    expect(
+      savedFrom(`<!DOCTYPE html>\n<!-- saved from url=(0082)${rithmic} -->\n<html>`),
+    ).toBe(pageKey(rithmic))
+    // Firefox writes no comment, and the article's canonical link stands in.
+    expect(
+      savedFrom(`<html><head><link data-x rel="canonical" href="${rithmic}?utm=1"></head>`),
+    ).toBe(pageKey(rithmic))
+    expect(savedFrom('<html><head><title>Notes</title></head></html>')).toBeUndefined()
+  })
+
+  it('takes the newest copy of a page and leaves other files alone', () => {
+    const page = (body: string) => `<!-- saved from url=(0082)${rithmic} -->${body}`
+    const pages = savedPages(
+      folder({
+        'Rithmic.html': { html: page('old'), savedAt: hoursAgo(5) },
+        'Rithmic (1).htm': { html: page('new'), savedAt: hoursAgo(1) },
+        'notes.html': { html: '<p>Not a saved page</p>', savedAt: hoursAgo(1) },
+        'statement.pdf': { html: page('not html'), savedAt: hoursAgo(0) },
+      }),
+    )
+    expect([...pages.keys()]).toEqual([pageKey(rithmic)])
+    expect(savedHtml(pages.get(pageKey(rithmic)!)!, now)).toContain('new')
+  })
+
+  it('will not move a date on a copy that was not read today', () => {
+    const copy = (html: string, savedAt: Date) => ({ file: 'Rithmic.html', html, savedAt })
+    expect(() => savedHtml(copy('<table></table>', hoursAgo(49)), now)).toThrow(
+      'the saved copy is 2 day(s) old; save the page again',
+    )
+    // Saving the page Cloudflare answered with saves no fees at all.
+    expect(() =>
+      savedHtml(copy('<title>Attention Required! | Cloudflare</title>', hoursAgo(1)), now),
+    ).toThrow('the saved copy is of a Cloudflare page, not the article')
   })
 })

@@ -178,8 +178,9 @@ Every page in the firm's `sources` also needs an entry in `READERS`
 (`tools/fee-check/readers.ts`), the daily fee check's reader for it — the
 header-driven `feeTable` covers any fee table with a symbol and a fee column,
 and restrictions want a reader of their own — and the firm needs a date in
-`src/lib/fees-checked.json`. Run `npm run check-fees` (with `-- --browser` if
-the site turns plain requests away) and see the firm come back confirmed
+`src/lib/fees-checked.json`. Run `npm run check-fees` (with `-- --saved <folder>`,
+a folder of the pages saved from your own browser, if the site turns plain
+requests away) and see the firm come back confirmed
 before you are done: a reader that misreads the page will raise an issue
 every day.
 

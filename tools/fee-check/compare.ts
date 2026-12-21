@@ -201,7 +201,7 @@ export function report(
     if (outcome.kind === 'unreachable') {
       lines.push(
         '',
-        `If ${name} turns automated checks away, run \`npm run check-fees -- --browser\` on your own machine: it opens the pages in a visible browser, where you can clear any challenge yourself.`,
+        `If ${name} turns automated checks away, open each page in your own browser, save it (Ctrl+S) into one folder, and run \`npm run check-fees -- --saved <folder>\`: it reads your copies in place of fetching them.`,
       )
     }
     sections.push(lines.join('\n'))
